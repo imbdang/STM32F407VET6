@@ -14,20 +14,8 @@
 #define GPIO_MODER_MASK     3u
 #define GPIO_MODER_OUTPUT   1u
 
-#define LED_PIN             6u
-#define LED_MODER_SHIFT     (LED_PIN * 2u)
-#define LED_SET_HIGH        (1u << LED_PIN)
-#define LED_SET_LOW         (1u << (LED_PIN + 16u))
-
-#define BLINK_DELAY_COUNT   1000000u
-
-static void busy_delay(uint32_t count)
-{
-    while (count--)
-    {
-        __asm volatile("nop");
-    }
-}
+#define LED_D2_PIN          6u
+#define LED_D3_PIN          7u
 
 static void gpioa_clock_enable(void)
 {
@@ -35,32 +23,28 @@ static void gpioa_clock_enable(void)
     (void)RCC_AHB1ENR;
 }
 
-static void led_init(void)
+static void gpioa_set_output(uint32_t pin)
 {
-    gpioa_clock_enable();
-    GPIOA_MODER &= ~(GPIO_MODER_MASK << LED_MODER_SHIFT);
-    GPIOA_MODER |= GPIO_MODER_OUTPUT << LED_MODER_SHIFT;
+    GPIOA_MODER &= ~(GPIO_MODER_MASK << (pin * 2u));
+    GPIOA_MODER |= GPIO_MODER_OUTPUT << (pin * 2u);
 }
 
-static void led_on(void)
+static void gpioa_set_low(uint32_t pin)
 {
-    GPIOA_BSRR = LED_SET_LOW;
-}
-
-static void led_off(void)
-{
-    GPIOA_BSRR = LED_SET_HIGH;
+    GPIOA_BSRR = 1u << (pin + 16u);
 }
 
 int main(void)
 {
-    led_init();
+    gpioa_clock_enable();
+
+    gpioa_set_output(LED_D2_PIN);
+    gpioa_set_output(LED_D3_PIN);
+
+    gpioa_set_low(LED_D2_PIN);
+    gpioa_set_low(LED_D3_PIN);
 
     while (1)
     {
-        led_on();
-        busy_delay(BLINK_DELAY_COUNT);
-        led_off();
-        busy_delay(BLINK_DELAY_COUNT);
     }
 }
