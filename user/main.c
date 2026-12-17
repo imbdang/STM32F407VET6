@@ -1,50 +1,60 @@
 #include <stdint.h>
 
-#define REG32(address)      (*(volatile uint32_t *)(address))
-
-#define GPIOA_BASE          0x40020000u
-#define RCC_BASE            0x40023800u
-
-#define GPIOA_MODER         REG32(GPIOA_BASE + 0x00u)
-#define GPIOA_BSRR          REG32(GPIOA_BASE + 0x18u)
-#define RCC_AHB1ENR         REG32(RCC_BASE + 0x30u)
-
-#define RCC_AHB1ENR_GPIOAEN (1u << 0)
-
-#define GPIO_MODER_MASK     3u
-#define GPIO_MODER_OUTPUT   1u
-
-#define LED_D2_PIN          6u
-#define LED_D3_PIN          7u
-
-static void gpioa_clock_enable(void)
+typedef struct
 {
-    RCC_AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
-    (void)RCC_AHB1ENR;
-}
+    volatile uint32_t cr;
+    volatile uint32_t pllcfgr;
+    volatile uint32_t cfgr;
+} rcc_t;
 
-static void gpioa_set_output(uint32_t pin)
+typedef struct
 {
-    GPIOA_MODER &= ~(GPIO_MODER_MASK << (pin * 2u));
-    GPIOA_MODER |= GPIO_MODER_OUTPUT << (pin * 2u);
-}
+    volatile uint32_t acr;
+    volatile uint32_t keyr;
+    volatile uint32_t optkeyr;
+    volatile uint32_t sr;
+    volatile uint32_t cr;
+    volatile uint32_t optcr;
+} flash_t;
 
-static void gpioa_set_low(uint32_t pin)
-{
-    GPIOA_BSRR = 1u << (pin + 16u);
-}
+#define RCC       ((rcc_t *)0x40023800u)
+#define FLASH_REG ((flash_t *)0x40023C00u)
 
 int main(void)
 {
-    gpioa_clock_enable();
+    RCC->cr |= (1u << 16u);
+    while ((RCC->cr & (1u << 17u)) == 0u)
+    {
+    }
 
-    gpioa_set_output(LED_D2_PIN);
-    gpioa_set_output(LED_D3_PIN);
+    RCC->pllcfgr &= ~(0x3Fu << 0u);
+    RCC->pllcfgr |= 4u << 0u;
+    RCC->pllcfgr &= ~(0x1FFu << 6u);
+    RCC->pllcfgr |= 168u << 6u;
+    RCC->pllcfgr &= ~(0x3u << 16u);
+    RCC->pllcfgr |= 7u << 24u;
+    RCC->pllcfgr |= 1u << 22u;
 
-    gpioa_set_low(LED_D2_PIN);
-    gpioa_set_low(LED_D3_PIN);
+    RCC->cr |= (1u << 24u);
+    while ((RCC->cr & (1u << 25u)) == 0u)
+    {
+    }
+
+    FLASH_REG->acr &= ~(0x7u << 0u);
+    FLASH_REG->acr |= 5u << 0u;
+    while ((FLASH_REG->acr & (0x7u << 0u)) != (5u << 0u))
+    {
+    }
+
+    RCC->cfgr &= ~(0x3u << 0u);
+    RCC->cfgr |= 2u << 0u;
+    while ((RCC->cfgr & (1u << 3u)) == 0u)
+    {
+    }
 
     while (1)
     {
     }
+
+    return 0;
 }
